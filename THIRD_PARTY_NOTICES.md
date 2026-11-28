@@ -10,7 +10,7 @@ Plate boundaries: Peter Bird PB2002; Hugo Ahlenius / Nordpil; GeoJSON csterling.
 USGS earthquake observations: U.S. Geological Survey. No endorsement is implied. https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
 
 
-## preact 10.29.8
+## preact 11.2.0
 License: MIT
 
 
@@ -37,11 +37,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## d3-geo 3.1.1
+## d3-geo 3.1.2
 License: ISC
 
 
-Copyright 2010-2024 Mike Bostock
+Copyright 2010-2026 Mike Bostock
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
@@ -162,7 +162,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## memory@v1.12.1
+## memory@v1.13.1
 Copyright (c) 2017 The Memory Authors. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -192,7 +192,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## memory@v1.12.1
+## memory@v1.13.1
 Copyright (c) 2011, Evan Shaw <edsrzf@gmail.com>
 All rights reserved.
 
@@ -220,11 +220,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 
-## memory@v1.12.1
+## memory@v1.13.1
 https://commons.wikimedia.org/wiki/File:Memory_infra_logo.png
 
 
-## memory@v1.12.1
+## memory@v1.13.1
 Copyright (c) 2009 The Go Authors. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -254,7 +254,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## sqlite@v1.58.0
+## sqlite@v1.63.0
 Copyright (c) 2017 The Sqlite Authors. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -283,7 +283,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## sqlite@v1.58.0
+## sqlite@v1.63.0
 SQLite Is Public Domain
 
 All of the code and documentation in SQLite has been dedicated to the public
@@ -311,7 +311,7 @@ public domain dedications on file. So the SQLite code base is clean and is
 uncontaminated with licensed code from other projects.
 
 
-## sqlite@v1.58.0
+## sqlite@v1.63.0
 MIT License
 
 Copyright (c) 2024 Alex Garcia
@@ -335,7 +335,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## libc@v1.75.6
+## libc@v1.82.14
 Copyright (c) 2017 The Libc Authors. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -365,7 +365,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## libc@v1.75.6
+## libc@v1.82.14
 # Third-Party Software Notices
 
 This repository contains code and assets acquired from third-party sources.
@@ -733,7 +733,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## go-humanize@v1.0.1
+## go-humanize@v1.1.0
 Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -769,7 +769,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## go-strftime@v1.0.0
+## go-strftime@v1.1.0
 MIT License
 
 Copyright (c) 2022 Nuno Cruces
@@ -823,7 +823,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## sys@v0.47.0
+## sys@v0.50.0
 Copyright 2009 The Go Authors.
 
 Redistribution and use in source and binary forms, with or without

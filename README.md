@@ -16,9 +16,9 @@ The app opens `http://127.0.0.1:8787`. Only the local computer can access the se
 
 ## Development
 
-The current source includes optional country names, a compact event sidebar, responsive layouts, retrieval progress, source uncertainty and custom transects. The refreshed 0.1.0 ZIPs in `release/` include these changes. See [review and verification](docs/review-2026-09-06.md).
+The current source includes optional country names, a compact event sidebar, responsive layouts, retrieval progress, source uncertainty and custom transects. The 0.2.1 ZIPs in `release/` were rebuilt from this source on 2026-11-28. See [review and verification](docs/review-2026-09-06.md), the [review log](docs/review-log.md) and the [changelog](CHANGELOG.md).
 
-Prerequisites: Go 1.26+ (tested with 1.27.1), Node 22.12+ (tested with 26.8.1), npm. Python 3 is used only to create ZIP archives. Pinned dependencies are in go.mod/go.sum and package-lock.json.
+Prerequisites: Go 1.27.4+ as declared in go.mod (tested with 1.27.4), Node 22.12+ (tested with 26.8.1), npm. Python 3 is used only to create ZIP archives. Pinned dependencies are in go.mod/go.sum and package-lock.json.
 
 macOS/Linux:
 
@@ -51,7 +51,7 @@ npm run format:check
 npm run test:browser
 go test -race ./...
 go vet ./...
-# Browser QA: run a demo instance at :8787 first
+# Further browser QA (not part of test:browser): run a demo instance at :8787 first
 npx playwright install chromium
 node scripts/browser-check.mjs
 # Build all three release archives (macOS host)
@@ -79,6 +79,7 @@ Historical searches report upstream requests, completed partitions and observati
 ## Troubleshooting
 
 - Port already in use: open the existing URL or launch with `-addr 127.0.0.1:8788`.
+- A historical search answers "another historical search is running": only one runs at a time; wait for it or cancel it.
 - USGS unavailable: an existing recent cache is returned with a stale label. Choose **Offline historical demo** if no cached data exists.
 - No events: clear filters and nearby selection, show all replay times, or use a longer period.
 - Blank geography: events remain accessible in the table. Bundled files mean no map-provider account is required.

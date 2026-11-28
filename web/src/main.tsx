@@ -37,10 +37,10 @@ import { sources, glossary, lessons } from "./content";
 import {
   areaGroups,
   csvCell,
+  cursorIndex,
   defaults,
   distance,
   download,
-  extent,
   filterEvents,
   regions,
   utc,
@@ -51,6 +51,8 @@ import {
 } from "./model";
 import "./style.css";
 type SortKey = "mag" | "place" | "depth" | "time" | "status";
+// One collator for every text sort; localeCompare builds one per call.
+const collator = new Intl.Collator();
 const storedAuto = () => {
   try {
     return (
@@ -102,6 +104,7 @@ function App() {
     saved = useRef<{ dataset: Dataset | null; view: View } | null>(null),
     detailHeading = useRef<HTMLHeadingElement>(null),
     selectionOrigin = useRef<HTMLElement | null>(null),
+    selectedRef = useRef<Event | null>(null),
     initialized = useRef(false),
     loadRef = useRef<
       ((mode: Mode, query?: Query) => Promise<Dataset | null>) | null
@@ -140,6 +143,7 @@ function App() {
       setSelected(current);
     }
   });
+  selectedRef.current = selected;
   const modalState = useRef(textPage);
   modalState.current = textPage;
   useLayoutEffect(() => {
@@ -201,6 +205,8 @@ function App() {
       .then((h) => setVersion(h.version))
       .catch(() => {});
   }, []);
+  const hasDataset = !!dataset,
+    seeking = Number.isFinite(cursor);
   useEffect(() => {
     const id = setInterval(() => {
       if (
@@ -209,12 +215,19 @@ function App() {
         !playing &&
         !selected &&
         lesson < 0 &&
+        // A refresh resets the replay cursor and the table page, so it
+        // waits while the reader is partway through either. It also waits
+        // for a first dataset: before one loads, `mode` is only a
+        // placeholder and must not be fetched.
+        hasDataset &&
+        !seeking &&
+        page === 0 &&
         ["hour", "day", "week", "month"].includes(mode)
       )
         loadRef.current?.(mode);
     }, 60000);
     return () => clearInterval(id);
-  }, [mode, busy, playing, selected, lesson]);
+  }, [mode, busy, playing, selected, lesson, hasDataset, seeking, page]);
   const all = useMemo(() => {
     const latest = new Map<string, Event>();
     for (const e of dataset?.data.features || []) {
@@ -222,10 +235,22 @@ function App() {
       if (!old || e.properties.updated >= old.properties.updated)
         latest.set(e.id, e);
     }
-    return [...latest.values()];
+    // Time-ascending, so the replay cursor is a prefix of every list below.
+    return [...latest.values()].sort(
+      (a, b) => a.properties.time - b.properties.time,
+    );
   }, [dataset]);
+  // `all` is time-ascending, so its ends are the replay range.
+  const lo = all.length ? all[0].properties.time : 0,
+    hi = all.length ? all[all.length - 1].properties.time : 1;
+  // Filters are applied once per filter change; a replay frame then only
+  // binary-searches the cursor and slices, instead of re-filtering every
+  // event twice at 60 frames a second.
+  const matching = useMemo(() => filterEvents(all, filters), [all, filters]);
   const filtered = useMemo(() => {
-    let result = filterEvents(all, filters, cursor);
+    const count = cursorIndex(matching, cursor);
+    let result =
+      count === matching.length ? matching : matching.slice(0, count);
     if (near && selected)
       result = result.filter(
         (e) =>
@@ -237,10 +262,10 @@ function App() {
             nearHours * 3600000,
       );
     return result;
-  }, [all, filters, cursor, near, selected, nearRadius, nearHours]);
-  const filteredIds = useMemo(
-    () => new Set(filtered.map((e) => e.id)),
-    [filtered],
+  }, [matching, cursor, near, selected, nearRadius, nearHours]);
+  const inView = useMemo(
+    () => !!selected && filtered.some((e) => e.id === selected.id),
+    [filtered, selected],
   );
   useEffect(
     () => setPage((previous) => clampPage(previous, filtered.length)),
@@ -250,9 +275,9 @@ function App() {
     const direction = descending ? -1 : 1;
     const value = (e: Event) =>
       sort === "mag"
-        ? (e.properties.mag ?? -Infinity)
+        ? e.properties.mag
         : sort === "depth"
-          ? (e.geometry.coordinates[2] ?? Infinity)
+          ? e.geometry.coordinates[2]
           : sort === "place"
             ? e.properties.place || ""
             : sort === "status"
@@ -261,8 +286,10 @@ function App() {
     return [...filtered].sort((a, b) => {
       const x = value(a),
         y = value(b);
+      // Unavailable values go last in either direction.
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
       return typeof x === "string" || typeof y === "string"
-        ? direction * String(x).localeCompare(String(y))
+        ? direction * collator.compare(String(x), String(y))
         : direction * (x - y);
     });
   }, [filtered, sort, descending]);
@@ -275,13 +302,24 @@ function App() {
     }
     setPage(0);
   }
+  const areaMatching = useMemo(
+    () => filterEvents(all, { ...filters, region: null }),
+    [all, filters],
+  );
+  // While replay is playing the area cards follow the cursor in 120 steps
+  // across the dataset rather than regrouping every frame; a paused or
+  // dragged cursor is exact.
+  const areaStep = (hi - lo) / 120;
+  const areaCursor =
+    playing && Number.isFinite(cursor) && areaStep > 0
+      ? lo + Math.floor((cursor - lo) / areaStep) * areaStep
+      : cursor;
   const areas = useMemo(
     () =>
-      areaGroups(filterEvents(all, { ...filters, region: null }, cursor)).slice(
-        0,
-        10,
-      ),
-    [all, filters, cursor],
+      areaGroups(
+        areaMatching.slice(0, cursorIndex(areaMatching, areaCursor)),
+      ).slice(0, 10),
+    [areaMatching, areaCursor],
   );
   const reported =
     !!selected &&
@@ -290,11 +328,6 @@ function App() {
       selected.properties.mmi != null);
   const custom =
     !!filters.region && !regions.some((r) => r.name === filters.region!.name);
-  const [times, lo, hi] = useMemo(() => {
-    const times = all.map((e) => e.properties.time);
-    const [lo, hi] = extent(times);
-    return [times, times.length ? lo : 0, times.length ? hi : 1] as const;
-  }, [all]);
   useEffect(() => {
     if (!playing) return;
     let frame = 0,
@@ -381,7 +414,10 @@ function App() {
     setSelected(null);
     setDetail(null);
     setNear(false);
-    selectionOrigin.current?.focus();
+    // Return focus only when a selection actually closed; Escape in a search
+    // box with nothing selected must not jump to a row chosen earlier.
+    if (selectedRef.current) selectionOrigin.current?.focus();
+    selectionOrigin.current = null;
   }
   async function getDetail(e: Event) {
     const token = ++selectionToken.current;
@@ -487,7 +523,8 @@ function App() {
       camera,
       flat,
       selected: selected?.id,
-      cursor: Number.isFinite(cursor) ? cursor : null,
+      // Playback leaves a fractional cursor, which a shared link rejects.
+      cursor: Number.isFinite(cursor) ? Math.floor(cursor) : null,
       zone,
       plates,
       countries,
@@ -1022,7 +1059,7 @@ function App() {
             {selected ? (
               <SelectedEvent
                 selected={selected}
-                inView={filteredIds.has(selected.id)}
+                inView={inView}
                 zone={zone}
                 displayTime={stableDisplayTime}
                 closeSelection={stableClose}
@@ -1089,6 +1126,7 @@ function App() {
           cursor={cursor}
           setCursor={setCursor}
           displayTime={stableDisplayTime}
+          zone={zone}
           hasEvents={all.length > 0}
           playing={playing}
           setPlaying={setPlaying}
@@ -1188,7 +1226,8 @@ function App() {
                     "Stop the local Earthquake Observatory server? The page will no longer load until you start the application again.",
                   )
                 ) {
-                  await fetch("/api/quit", { method: "POST" });
+                  // The server may close the connection before it answers.
+                  await fetch("/api/quit", { method: "POST" }).catch(() => {});
                   setMessage(
                     "Observatory stopped. You can close this tab and reopen the application when needed.",
                   );

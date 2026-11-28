@@ -1,6 +1,6 @@
 # Five-minute quick start
 
-The refreshed 0.1.0 ZIPs include the country-name and custom-transect controls below. See README for source build commands.
+The 0.2.1 ZIPs include the country-name and custom-transect controls below. See README for source build commands.
 
 1. Extract the archive. Open the macOS app or Windows executable. The default browser opens the observatory.
 2. Choose **Past 7 days** (the default). Select a **Current area of activity**. Notice the visible region boundary and filtered count.

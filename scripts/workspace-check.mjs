@@ -80,7 +80,7 @@ try {
                 preferredWeight: 1,
                 properties: {
                   "horizontal-error": "1.25",
-                  "depth-error": "2.5",
+                  "vertical-error": "2.5",
                 },
               },
             ],

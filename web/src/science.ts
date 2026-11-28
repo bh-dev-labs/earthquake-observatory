@@ -20,7 +20,7 @@ export function uncertainty(event: Event, detail: Detail | null) {
   return (
     [
       ["horizontalError", "horizontal-error", "Horizontal uncertainty", "km"],
-      ["depthError", "depth-error", "Depth uncertainty", "km"],
+      ["depthError", "vertical-error", "Depth uncertainty", "km"],
       [
         "magError",
         "magnitude-error",
@@ -30,7 +30,7 @@ export function uncertainty(event: Event, detail: Detail | null) {
       ["gap", "azimuthal-gap", "Azimuthal gap", "degrees"],
       ["rms", "standard-error", "Travel-time residual RMS", "s"],
       ["dmin", "minimum-distance", "Nearest-station distance", "degrees"],
-      ["nst", "number-stations-used", "Stations used", ""],
+      ["nst", "num-stations-used", "Stations used", ""],
     ] as const
   ).map(([key, productKey, label, unit]) => {
     const snapshot = event.properties[key];

@@ -8,7 +8,15 @@ The current source includes validated snapshots/shared views, exact retries and 
 
 New verification: 23 frontend unit tests; Go persistence, API mutation protection, UTC/progress and cancellation tests; and the isolated `npm run test:browser` suite covering review regressions, country-name toggles and shared links, removed investigations panel, custom transects, desktop/mobile canvas pixels and animation, no document overflow, and zero axe violations. Source screenshots were inspected at 1440 and 390 pixels. Native Intel/Windows execution, signing/notarization, expert scientific review and a full accessibility audit remain outstanding. The new tests do not claim live-provider or cross-platform acceptance.
 
-Pinned storage has no automatic byte quota. Cache clearing reports payload/allocated-page sizes and retains pins; SQLite may reuse rather than shrink freed pages. Source uncertainty is exposed with provenance but not rendered as confidence bands. Historical progress counts completed partitions rather than claiming a known percentage of remaining work.
+Pinned storage is capped at 20 investigations and 200 MiB of snapshot payloads. Cache clearing reports payload/allocated-page sizes and retains pins; SQLite may reuse rather than shrink freed pages. Source uncertainty is exposed with provenance but not rendered as confidence bands. Historical progress counts completed partitions rather than claiming a known percentage of remaining work.
+
+## Rebuilt 0.2.1 packages — 2026-11-28
+
+The 0.2.1 archives were rebuilt after a full code review; the version number was not changed, so `release/SHA256SUMS.txt` supersedes the earlier 0.2.1 checksums. Host: macOS arm64, Go 1.27.4, Node 26.8.1. Go 1.27.4 fixes GO-2026-6859 in net/http; `govulncheck` reports no vulnerabilities.
+
+Executed: `go vet ./...`; `go test -race ./...`, including new tests for independent feed refresh, the unchanged-save path, error classification (400/429) and raw detail pass-through; 32 frontend unit tests; `tsc --noEmit`; `npm run format:check`; `npm run test:browser`; `./scripts/release.sh` for all three targets. Data sources were re-verified the same day, as recorded in `sources.md`: twenty feeds, the count and catalog services, eleven cited pages and the three bundled files.
+
+Not re-executed for this rebuild: `browser-check.mjs`, `extended-check.mjs`, `consumer-check.mjs`, the performance measurements below, and any native Intel macOS or Windows run. Known open items from the review are listed at the end of `review-log.md`.
 
 ## Executed evidence
 
@@ -34,7 +42,7 @@ Host: macOS arm64, Go 1.27.1, Node 26.8.1, headless Chromium 153.0.8010.12. Veri
 | Dependency vulnerabilities | `npm audit` reports zero; `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` reports no vulnerabilities. Scan results are time-specific. |
 | Packaging | macOS arm64, macOS amd64 and Windows amd64 cross-builds succeeded. Extracted macOS arm64 archive passed startup, embedded assets, demo, running backup, restart, clean-directory restore and integrity checks; see `consumer-test-results.json`. Native macOS Launch Services launch, live-mode configuration and ad-hoc signature verification also passed. Windows and Intel execution remain unverified. |
 | Upstream data quality | 125 of the 618 bundled place descriptions carry a question mark where a non-Latin-1 letter belongs (`Nurda??`, `Pazarc?k`). Verified as upstream: a fresh USGS query returns records identical to the bundled snapshot, differing only in the response's own `generated` timestamp. Descriptions are reproduced as supplied rather than corrected, because editing them would alter an observational record; see `sources.md`. Coordinates, magnitudes, depths and times are unaffected. |
-| Attribution/license | Credit `Built by Bruce Hoppe · Source on GitHub` links to the repository in the production footer and About panel, with no address published in the interface; browser check asserts footer visibility. README, QUICKSTART, MIT LICENSE and third-party notices included in archives. |
+| Attribution/license | An author credit appears in the production footer and About panel with no repository link or address; browser check asserts footer visibility. README, QUICKSTART, MIT LICENSE and third-party notices included in archives. |
 | CI | Workflow configured for Linux/macOS/Windows; no hosted CI run is claimed. |
 
 ## Remaining publication gates and deliberate operating limits

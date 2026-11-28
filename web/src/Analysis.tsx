@@ -148,18 +148,20 @@ function AnalysisView({
   // on its endpoints), so chart resizes and paging do not recompute them.
   const { bins, size } = useMemo(() => timeBins(events), [events]);
   const peak = Math.max(1, extent(bins.map((b) => b.count))[1]);
-  // Label at most a dozen bars; hourly bins on a week of data would collide.
-  const stride = Math.ceil(bins.length / 12);
   const mags = useMemo(() => magnitudeBins(events), [events]);
   const mpeak = Math.max(1, extent(mags.map((m) => m.count))[1]);
-  const { points, maxDepth, magLo, magHi } = useMemo(() => {
+  const { points, minDepth, maxDepth, magLo, magHi } = useMemo(() => {
     const points = events.filter(
       (e) => e.geometry.coordinates[2] !== null && e.properties.mag !== null,
     );
-    const [, deepest] = extent(points.map((e) => e.geometry.coordinates[2]!));
+    const [shallowest, deepest] = extent(
+      points.map((e) => e.geometry.coordinates[2]!),
+    );
     const [mlo, mhi] = extent(points.map((e) => e.properties.mag!));
     return {
       points,
+      // Negative depths (above the reference surface) stay on the chart.
+      minDepth: points.length ? Math.min(0, shallowest) : 0,
       maxDepth: points.length ? Math.max(10, deepest) : 100,
       magLo: points.length ? Math.floor(mlo * 2) / 2 : 0,
       magHi: points.length ? Math.ceil(mhi * 2) / 2 : 6,
@@ -175,7 +177,8 @@ function AnalysisView({
   const magX = (m: number, width: number) =>
     PAD.left + ((m - magLo) / magSpan) * (width - PAD.left - PAD.right);
   const depthY = (d: number) =>
-    PLOT.top + (d / maxDepth) * (PLOT.bottom - PLOT.top);
+    PLOT.top +
+    ((d - minDepth) / (maxDepth - minDepth)) * (PLOT.bottom - PLOT.top);
   const ratio = comparison(a, b);
   const { start, end, width } = sectionConfig;
   const cross = useMemo(
@@ -416,9 +419,9 @@ function AnalysisView({
             height={260}
             viewBox={`0 0 ${dw} 260`}
             role="img"
-            aria-label={`Depth versus magnitude for ${points.length} records, magnitude ${magLo} to ${magHi}, depth 0 to ${Math.ceil(maxDepth)} kilometres. Depth increases downward; every event is also in the table.`}
+            aria-label={`Depth versus magnitude for ${points.length} records, magnitude ${magLo} to ${magHi}, depth ${Math.floor(minDepth)} to ${Math.ceil(maxDepth)} kilometres. Depth increases downward; every event is also in the table.`}
           >
-            {ticks(0, maxDepth, 4).map((d) => (
+            {ticks(minDepth, maxDepth, 4).map((d) => (
               <g key={d}>
                 <line
                   x1={PAD.left}

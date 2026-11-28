@@ -330,11 +330,26 @@ export function Globe(p: Props) {
     hits.current = [];
     // The selected marker draws last so it sits on top; one pass, no copies.
     let selectedEvent: Event | undefined;
+    // Hemisphere test as a dot product against the camera centre, whose
+    // trigonometry is computed once per frame; calling geoDistance per marker
+    // allocated two arrays each and cost a whole frame at 50,000 events.
+    const rad = Math.PI / 180,
+      centreLon = p.camera.lon * rad,
+      sinCentre = Math.sin(p.camera.lat * rad),
+      cosCentre = Math.cos(p.camera.lat * rad),
+      limb = Math.cos(Math.PI / 2 - 0.001),
+      edge = token("--marker-edge");
     const draw = (e: Event) => {
       const [lon, lat, depth] = e.geometry.coordinates;
       // d3-geo point projection does not clip: a far-side point lands on the
       // same pixel as its mirror image, so the hemisphere test is required.
-      if (!p.flat && !visible([lon, lat], [p.camera.lon, p.camera.lat])) return;
+      if (
+        !p.flat &&
+        Math.sin(lat * rad) * sinCentre +
+          Math.cos(lat * rad) * cosCentre * Math.cos(lon * rad - centreLon) <=
+          limb
+      )
+        return;
       const xy = proj([lon, lat]);
       if (!xy) return;
       const [x, y] = xy;
@@ -346,7 +361,7 @@ export function Globe(p: Props) {
       ctx.globalAlpha = p.selected && e.id !== p.selected ? 0.75 : 1;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = token("--marker-edge");
+      ctx.strokeStyle = edge;
       ctx.lineWidth = 1;
       ctx.stroke();
       if (e.id === p.selected) {

@@ -2,11 +2,19 @@
 
 ## Unreleased
 
-- Updated every dependency: Go 1.27.3 with modernc.org/sqlite 1.61.0; Preact 11, Vite 8.3, Playwright 1.64, TypeScript tooling; GitHub Actions checkout v7, setup-go v7 and setup-node v7.1 pinned by commit, CI on Node 26.
+- Updated every dependency: Go 1.27.4 (fixes GO-2026-6859, a net/http MaxBytesReader crash) with modernc.org/sqlite 1.63.0; Preact 11.2, d3-geo 3.1.2, Vite 8.3.8, Playwright 1.65, TypeScript tooling; GitHub Actions checkout v7, setup-go v7.1 and setup-node v7.1 pinned by commit, CI on Node 26.
 - Hardened the local API: GET routes with side effects now reject requests from pages on other localhost ports (browsers treat every localhost port as one site), validation errors return HTTP 400 instead of 502, a data directory the app creates is 0700, database files and backups are 0600, the server has read/write timeouts and a header cap, hashed assets are served immutable, and the release script uses the user's own Go caches and runs `go mod verify`.
 - Faster saves and responses: stored event payloads are the original USGS bytes (no second JSON encoding, a third of the memory), orphaned events are swept only when a dataset is evicted, and dataset responses stream their validated payload instead of re-encoding it. The demo bundle is served from the cache after its first save.
 - Lighter rendering: chart series and the depth transect are memoised (the transect is skipped while hidden), time-zone offsets are computed once rather than on every table render, the globe no longer rebuilds the graticule or copies the event list each frame, and extents use a single pass instead of argument spreading, which threw on very large snapshots.
 - Added `.claude/agents/critic.md` and `.claude/agents/test-agent.md`, project-specific review and test-writing agents for Claude Code.
+- Source uncertainty now reads the origin-product keys USGS actually publishes (`vertical-error`, `num-stations-used`); depth uncertainty and station count were always "Unavailable" from current detail before.
+- Auto-refresh no longer resets a replay position or table page: it waits while the cursor is set or the table is past page one, and until a first dataset has loaded.
+- Replay is lighter: filters run once per filter change and each frame binary-searches the cursor in a time-sorted list; activity areas regroup in 120 steps while playing; the globe's far-side test is a dot product against per-frame camera trigonometry. Events are now held oldest-first, so the newest marker draws on top.
+- UTC times keep catalog milliseconds as `hh:mm:ss.mmm UTC` instead of ending in a bare `Z`; a link shared after playback keeps its cursor; the replay header follows a time-zone change; the replay slider moves in 1/500 steps from the keyboard and announces its time.
+- Country names are legible in dark mode (the `--ink-strong` token was missing from the canvas palette and fell back to black). The activity-area card shows the place of its largest event rather than its first. The depth-magnitude chart keeps negative depths on the plot. Escape with nothing selected no longer moves focus. Text sorts use one collator and unavailable values sort last.
+- Server: an unchanged feed only has its retrieval time updated instead of being re-parsed and re-upserted; each feed refreshes under its own lock, so a slow 30-day refresh no longer blocks another period; event detail passes the USGS bytes through instead of decoding and re-encoding them; shutdown waits for in-flight requests before closing the database and also handles SIGTERM; startup failures print one line instead of a panic trace.
+- API: a historical search over the event budget and an invalid or reused job ID return HTTP 400; a search requested while another runs returns HTTP 429 (both were 502).
+- Sources re-verified 2026-11-28 UTC: all twenty feeds, the count and catalog services and every cited page load; bundled geography and plate files match upstream byte for byte and the demo fixture matches a fresh query. The depth citation now points at the USGS page that defines the 0-70, 70-300 and 300-700 km classes.
 
 ## 0.2.1 (local release candidate)
 

@@ -21,6 +21,11 @@ import (
 // upstream or storage failure; handlers map it to HTTP 400 rather than 502.
 var ErrInvalid = errors.New("invalid request")
 
+// ErrBusy marks a request refused because the single historical-search slot
+// is taken; handlers map it to HTTP 429 so a client can tell "retry shortly"
+// from an upstream failure.
+var ErrBusy = errors.New("busy")
+
 type responseCache struct {
 	body           []byte
 	etag, modified string
@@ -30,7 +35,8 @@ type responseCache struct {
 type Service struct {
 	Store     *Store
 	Client    *http.Client
-	mu        sync.Mutex
+	mu        sync.Mutex // guards feeds
+	feeds     map[string]*sync.Mutex
 	slots     chan struct{}
 	network   chan struct{}
 	cacheMu   sync.Mutex
@@ -46,6 +52,24 @@ func NewService(s *Store) *Service {
 		}
 		return nil
 	}}}
+}
+
+// feedLock returns the lock for one feed URL. Refreshes of the same feed are
+// serialised so concurrent callers share one upstream request, while a slow
+// all_month refresh no longer blocks a switch to another period or level. At
+// most twenty feeds exist, so the map is bounded.
+func (s *Service) feedLock(query string) *sync.Mutex {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.feeds == nil {
+		s.feeds = make(map[string]*sync.Mutex)
+	}
+	lock := s.feeds[query]
+	if lock == nil {
+		lock = new(sync.Mutex)
+		s.feeds[query] = lock
+	}
+	return lock
 }
 func (s *Service) Fetch(ctx context.Context, u string) ([]byte, error) {
 	parsed, err := url.Parse(u)
@@ -171,9 +195,10 @@ func (s *Service) Recent(ctx context.Context, period, level string) (Dataset, er
 	if !ValidLevel(level) {
 		return Dataset{}, fmt.Errorf("%w: level must be all, 1.0, 2.5, 4.5 or significant", ErrInvalid)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	query := "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/" + level + "_" + period + ".geojson"
+	lock := s.feedLock(query)
+	lock.Lock()
+	defer lock.Unlock()
 	old, oldErr := s.Store.Latest(query)
 	t, _ := time.Parse(time.RFC3339Nano, old.Fetched)
 	if oldErr == nil && time.Since(t) < 60*time.Second {
@@ -239,7 +264,7 @@ func (s *Service) History(ctx context.Context, start, end time.Time, min float64
 	case s.slots <- struct{}{}:
 		defer func() { <-s.slots }()
 	default:
-		return Dataset{}, fmt.Errorf("another historical search is running; try again shortly")
+		return Dataset{}, fmt.Errorf("%w: another historical search is running; try again shortly", ErrBusy)
 	}
 	if err := checkInterval(start, end, min); err != nil {
 		return Dataset{}, err
@@ -257,7 +282,7 @@ func (s *Service) History(ctx context.Context, start, end time.Time, min float64
 		}
 		if err == nil {
 			if expected > historyBudget {
-				return Dataset{}, fmt.Errorf("%d events exceed the %d-event budget; narrow the interval or raise the minimum magnitude", expected, historyBudget)
+				return Dataset{}, fmt.Errorf("%w: %d events exceed the %d-event budget; narrow the interval or raise the minimum magnitude", ErrInvalid, expected, historyBudget)
 			}
 			s.updateProgress(ctx, func(progress *Progress) { progress.Expected = expected })
 		}

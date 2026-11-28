@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { geoOrthographic } from "d3-geo";
 import {
+  cursorIndex,
+  token,
   extent,
   utc,
   within,
@@ -122,4 +124,25 @@ test("extent finds bounds in one pass and survives spread-breaking sizes", () =>
 
 test("utc renders a millisecond timestamp as a UTC label", () => {
   assert.equal(utc(Date.UTC(2023, 1, 6, 1, 17, 34)), "2023-02-06 01:17:34 UTC");
+});
+
+test("utc keeps catalog milliseconds and floors a fractional replay cursor", () => {
+  const t = Date.UTC(2023, 1, 6, 0, 15, 14, 104);
+  assert.equal(utc(t), "2023-02-06 00:15:14.104 UTC");
+  assert.equal(utc(t + 0.7), "2023-02-06 00:15:14.104 UTC");
+});
+
+test("cursorIndex counts events at or before the cursor", () => {
+  const events = [10, 20, 20, 30].map(
+    (time) => ({ properties: { time } }) as Event,
+  );
+  assert.equal(cursorIndex(events, 5), 0);
+  assert.equal(cursorIndex(events, 20), 3);
+  assert.equal(cursorIndex(events, 29.5), 3);
+  assert.equal(cursorIndex(events, Infinity), 4);
+  assert.equal(cursorIndex([], 20), 0);
+});
+
+test("country-label ink has a real fallback colour", () => {
+  assert.notEqual(token("--ink-strong"), "#000");
 });

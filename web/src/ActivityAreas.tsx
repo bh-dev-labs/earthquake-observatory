@@ -35,27 +35,33 @@ function ActivityAreasView({
         filter Earth. Counts describe recorded activity, not hazard.
       </p>
       <div class="area-grid">
-        {areas.map(({ region: r, events }) => (
-          <button
-            key={r.name}
-            class={activeRegion === r.name ? "area selected" : "area"}
-            onClick={() => focusRegion(r)}
-          >
-            <strong>{r.name}</strong>
-            <span>{events.length} observations</span>
-            <small>
-              Largest M{" "}
-              {events.some((e) => e.properties.mag !== null)
-                ? fmt(
-                    Math.max(
-                      ...events.map((e) => e.properties.mag ?? -Infinity),
-                    ),
-                  )
-                : "Unavailable"}{" "}
-              · {events[0]?.properties.place}
-            </small>
-          </button>
-        ))}
+        {areas.map(({ region: r, events }) => {
+          // The place shown must belong to the largest event, not whichever
+          // happened to be first in the cell.
+          let largest: Event | null = null;
+          for (const e of events)
+            if (
+              e.properties.mag !== null &&
+              (!largest || e.properties.mag > largest.properties.mag!)
+            )
+              largest = e;
+          return (
+            <button
+              key={r.name}
+              class={activeRegion === r.name ? "area selected" : "area"}
+              onClick={() => focusRegion(r)}
+            >
+              <strong>{r.name}</strong>
+              <span>{events.length} observations</span>
+              <small>
+                Largest M{" "}
+                {largest
+                  ? `${fmt(largest.properties.mag)} · ${largest.properties.place}`
+                  : "Unavailable"}
+              </small>
+            </button>
+          );
+        })}
       </div>
       {!areas.length && (
         <p>

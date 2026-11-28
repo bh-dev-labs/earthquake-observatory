@@ -6,6 +6,9 @@ type Props = {
   cursor: number;
   setCursor: (v: number) => void;
   displayTime: (t: number) => string;
+  // Not read directly: a zone change must re-render this memoised view,
+  // because displayTime keeps one identity across zones.
+  zone: string;
   hasEvents: boolean;
   playing: boolean;
   setPlaying: (v: boolean) => void;
@@ -67,7 +70,12 @@ function ReplayView({
           type="range"
           min={lo}
           max={hi}
-          step="1"
+          // Epoch milliseconds: a step of 1 would make each arrow key move
+          // the cursor one millisecond, so keyboard seeking takes 500 steps.
+          step={Math.max(1, Math.round((hi - lo) / 500))}
+          aria-valuetext={
+            Number.isFinite(cursor) ? displayTime(cursor) : "All loaded events"
+          }
           value={Number.isFinite(cursor) ? cursor : hi}
           onInput={(e) => {
             setPlaying(false);

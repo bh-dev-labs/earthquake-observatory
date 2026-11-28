@@ -5,6 +5,8 @@ const lines = [
   "",
   "Checked 2026-09-06 UTC (2026-09-05 local America/Toronto). Original specification carries a UTC September 6 baseline. Documentation review used official USGS pages and upstream software/asset documentation.",
   "",
+  "Re-verified 2026-11-28 UTC: every URL below loaded; earth.json and plates.json are byte-identical to world-atlas 2.0.2 `countries-110m.json` and fraxen/tectonicplates `GeoJSON/PB2002_boundaries.json`; a fresh run of the fixture query returned the same 618 features as demo.geojson (only the response `metadata` timestamp and API version differ). The depth citation now points at the USGS page that defines the 0-70, 70-300 and 300-700 km classes the depth bins use; the FAQ cited before gives no such ranges.",
+  "",
 ];
 for (const s of sources)
   lines.push(

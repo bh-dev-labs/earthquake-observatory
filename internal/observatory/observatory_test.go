@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -518,5 +519,93 @@ func TestParseKeepsRawFeatureBytes(t *testing.T) {
 	}
 	if !bytes.Equal(payload, c.Raw[0]) {
 		t.Fatalf("stored payload re-encoded: %s", payload)
+	}
+}
+
+// A slow refresh of one feed must not hold up a different feed, while two
+// callers of the same feed still share a single upstream request.
+func TestFeedsRefreshIndependently(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "db"))
+	defer s.DB.Close()
+	svc := NewService(s)
+	release, entered := make(chan struct{}), make(chan struct{})
+	var monthCalls atomic.Int32
+	svc.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if strings.Contains(r.URL.Path, "all_month") {
+			if monthCalls.Add(1) == 1 {
+				close(entered)
+			}
+			<-release
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(fixture("1", "2", 3)))), Header: make(http.Header)}, nil
+	})
+	done := make(chan error, 2)
+	for range 2 {
+		go func() { _, e := svc.Recent(context.Background(), "month", "all"); done <- e }()
+	}
+	<-entered
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	finished := make(chan error, 1)
+	go func() { _, e := svc.Recent(ctx, "day", "4.5"); finished <- e }()
+	select {
+	case e := <-finished:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-ctx.Done():
+		t.Fatal("day feed waited behind the month feed")
+	}
+	close(release)
+	for range 2 {
+		if e := <-done; e != nil {
+			t.Fatal(e)
+		}
+	}
+	if monthCalls.Load() != 1 {
+		t.Fatalf("same feed fetched %d times", monthCalls.Load())
+	}
+}
+
+func TestBusyAndBudgetErrorsAreClassified(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "db"))
+	defer s.DB.Close()
+	svc := NewService(s)
+	svc.slots <- struct{}{}
+	end := time.Now().UTC().Truncate(time.Hour)
+	if _, e := svc.History(context.Background(), end.Add(-time.Hour), end, 4); !errors.Is(e, ErrBusy) {
+		t.Fatalf("occupied slot: %v", e)
+	}
+	<-svc.slots
+	svc.Client.Transport = countAware(historyBudget+1, func(r *http.Request) (*http.Response, error) {
+		t.Error("partition requested after an over-budget estimate")
+		return nil, errors.New("unreachable")
+	})
+	if _, e := svc.History(context.Background(), end.Add(-time.Hour), end, 4); !errors.Is(e, ErrInvalid) {
+		t.Fatalf("over budget: %v", e)
+	}
+	if _, e := svc.HistoryTracked(context.Background(), end.Add(-time.Hour), end, 4, "!"); !errors.Is(e, ErrInvalid) {
+		t.Fatalf("bad job ID: %v", e)
+	}
+}
+
+// An unchanged payload takes the touch-only path: no event or member rows are
+// rewritten, yet the dataset still counts as freshly retrieved for eviction.
+func TestUnchangedSaveSkipsRewrite(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "db"))
+	defer s.DB.Close()
+	first, _ := s.Save("q", fixture("1", "2", 3))
+	s.DB.Exec("UPDATE events SET payload='sentinel'")
+	second, e := s.Save("q", fixture("1", "2", 3))
+	if e != nil || second.ID != first.ID || !second.Complete || string(second.Data) != string(first.Data) {
+		t.Fatal("unchanged save changed the dataset", e)
+	}
+	var payload string
+	s.DB.QueryRow("SELECT payload FROM events").Scan(&payload)
+	if payload != "sentinel" {
+		t.Fatal("unchanged save rewrote events")
+	}
+	if _, e = s.Save("q", []byte(`{}`)); e == nil {
+		t.Fatal("invalid payload accepted")
 	}
 }

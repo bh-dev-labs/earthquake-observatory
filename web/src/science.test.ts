@@ -50,7 +50,8 @@ test("uncertainty retains missing values and distinguishes live detail", () => {
             preferredWeight: 1,
             properties: {
               "horizontal-error": "1.5",
-              "depth-error": "9",
+              "vertical-error": "9",
+              "num-stations-used": "266",
               "azimuthal-gap": "",
             },
           },
@@ -73,4 +74,6 @@ test("uncertainty retains missing values and distinguishes live detail", () => {
     true,
   );
   assert.equal(values.find((value) => value.key === "gap")?.value, null);
+  // Key names as USGS origin products publish them.
+  assert.equal(values.find((value) => value.key === "nst")?.value, 266);
 });

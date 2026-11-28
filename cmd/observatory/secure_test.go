@@ -2,6 +2,7 @@ package main
 
 import (
 	"earthquake-observatory/internal/observatory"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -69,6 +70,7 @@ func TestReplyStatusByErrorKind(t *testing.T) {
 		nil: 200,
 		fmt.Errorf("%w: bad period", observatory.ErrInvalid): 400,
 		fmt.Errorf("USGS returned HTTP 503"):                 502,
+		fmt.Errorf("%w: slot taken", observatory.ErrBusy):    429,
 	}
 	for err, want := range cases {
 		response := httptest.NewRecorder()
@@ -76,5 +78,14 @@ func TestReplyStatusByErrorKind(t *testing.T) {
 		if response.Code != want || response.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%v: got %d want %d", err, response.Code, want)
 		}
+	}
+}
+
+func TestReplyPassesRawJSONThrough(t *testing.T) {
+	response := httptest.NewRecorder()
+	raw := json.RawMessage(`{"type":"Feature",  "id":"us1"}`)
+	reply(response, raw, nil)
+	if response.Body.String() != string(raw) || response.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("raw body altered: %q", response.Body.String())
 	}
 }

@@ -128,6 +128,7 @@ const fallbacks: Record<string, string> = {
   "--depth-deep": "#4a1d6a",
   "--depth-unknown": "#8b969c",
   "--ink": "#243740",
+  "--ink-strong": "#15292c",
   "--ink-muted": "#52656d",
   "--surface": "#ffffff",
   "--accent": "#28685d",
@@ -156,6 +157,14 @@ export function token(name: keyof typeof fallbacks | string): string {
         if (value) resolved[key] = value;
       }
     }
+  }
+  // A token missing from the fallback table is still read from the
+  // stylesheet, so a new name cannot silently come back as black.
+  if (!(name in resolved) && typeof document !== "undefined") {
+    const value = getComputedStyle(document.documentElement)
+      .getPropertyValue(name)
+      .trim();
+    if (value) resolved[name] = value;
   }
   return resolved[name] ?? fallbacks[name] ?? "#000";
 }
@@ -222,8 +231,27 @@ export function extent(values: number[]): [number, number] {
   return [lo, hi];
 }
 
+// Whole seconds read "… 00:15:14 UTC"; USGS origin times carry milliseconds,
+// which are kept ("… 00:15:14.104 UTC") rather than leaving a bare "Z". A
+// replay cursor can be fractional, so it is floored first.
 export const utc = (t: number) =>
-  new Date(t).toISOString().replace("T", " ").replace(".000Z", " UTC");
+  new Date(Math.floor(t))
+    .toISOString()
+    .replace("T", " ")
+    .replace(/(\.000)?Z$/, " UTC");
+
+// Index of the first event later than the cursor in a time-ascending list,
+// so a replay frame is a binary search and a slice instead of a full filter.
+export function cursorIndex(events: Event[], cursor: number) {
+  let lo = 0,
+    hi = events.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (events[mid].properties.time <= cursor) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 
 export function csvCell(v: unknown) {
   if (v === null || v === undefined) return "";

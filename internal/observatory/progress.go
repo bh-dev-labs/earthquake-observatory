@@ -36,7 +36,7 @@ func (s *Service) updateProgress(ctx context.Context, update func(*Progress)) {
 
 func (s *Service) HistoryTracked(ctx context.Context, start, end time.Time, min float64, id string) (Dataset, error) {
 	if !ValidID(id) {
-		return Dataset{}, fmt.Errorf("invalid history job ID")
+		return Dataset{}, fmt.Errorf("%w: invalid history job ID", ErrInvalid)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -46,7 +46,7 @@ func (s *Service) HistoryTracked(ctx context.Context, start, end time.Time, min 
 	}
 	if _, exists := s.jobs[id]; exists {
 		s.jobsMu.Unlock()
-		return Dataset{}, fmt.Errorf("history job ID already exists")
+		return Dataset{}, fmt.Errorf("%w: history job ID already exists", ErrInvalid)
 	}
 	if len(s.jobs) >= 32 {
 		oldest := ""

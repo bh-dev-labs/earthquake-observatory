@@ -77,10 +77,6 @@ func Open(path string) (*Store, error) {
 	return &Store{db}, nil
 }
 func (s *Store) Save(query string, raw []byte) (Dataset, error) {
-	c, err := Parse(raw)
-	if err != nil {
-		return Dataset{}, err
-	}
 	// Hash without copying the feed; all_month is about 8 MiB.
 	hasher := sha256.New()
 	hasher.Write([]byte(query))
@@ -88,6 +84,20 @@ func (s *Store) Save(query string, raw []byte) (Dataset, error) {
 	hasher.Write(raw)
 	id := hex.EncodeToString(hasher.Sum(nil))
 	now := time.Now().UTC().Format(time.RFC3339Nano)
+	// The ID is a hash of the query and payload, so an existing row means
+	// these exact bytes were already validated and stored with their events
+	// and members. A feed that has not changed since the last refresh (the
+	// usual case for the 4.5 and significant levels) only needs its
+	// retrieval time moved forward, not a re-parse and thousands of upserts.
+	if touched, err := s.DB.Exec(`UPDATE datasets SET fetched=? WHERE id=?`, now, id); err != nil {
+		return Dataset{}, err
+	} else if n, _ := touched.RowsAffected(); n > 0 {
+		return Dataset{id, query, now, true, false, "", raw}, nil
+	}
+	c, err := Parse(raw)
+	if err != nil {
+		return Dataset{}, err
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return Dataset{}, err

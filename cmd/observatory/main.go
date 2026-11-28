@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -34,7 +35,8 @@ var version = "dev"
 var requests atomic.Uint64
 
 // reply writes a JSON body. Validation failures are the caller's mistake
-// (400); anything else means USGS or storage failed (502).
+// (400), a taken historical slot is 429, and anything else means USGS or
+// storage failed (502).
 func reply(w http.ResponseWriter, v any, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -42,16 +44,23 @@ func reply(w http.ResponseWriter, v any, err error) {
 		status := http.StatusBadGateway
 		if errors.Is(err, observatory.ErrInvalid) {
 			status = http.StatusBadRequest
+		} else if errors.Is(err, observatory.ErrBusy) {
+			status = http.StatusTooManyRequests
 		}
 		w.WriteHeader(status)
 		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return
 	}
-	if d, ok := v.(observatory.Dataset); ok {
-		d.WriteJSON(w)
-		return
+	switch body := v.(type) {
+	case observatory.Dataset:
+		body.WriteJSON(w)
+	case json.RawMessage:
+		// Already validated by the caller; the encoder would scan and
+		// compact it a second time.
+		w.Write(body)
+	default:
+		json.NewEncoder(w).Encode(v)
 	}
-	json.NewEncoder(w).Encode(v)
 }
 
 // secure wraps every route with the loopback-only policy and response
@@ -83,8 +92,17 @@ func secure(next http.Handler, requests *atomic.Uint64) http.Handler {
 	})
 }
 
+// fatal reports a startup failure as one readable line. A panic would bury
+// the cause (a read-only data directory, say) under a goroutine dump.
+func fatal(what string, err error) {
+	fmt.Fprintf(os.Stderr, "%s: %v\n", what, err)
+	os.Exit(1)
+}
+
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// SIGTERM is what `kill` and service managers send; draining on it lets
+	// SQLite checkpoint its write-ahead log the same way Ctrl+C does.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	addr := flag.String("addr", "127.0.0.1:8787", "loopback listen address")
 	data := flag.String("data-dir", "", "SQLite directory")
@@ -96,7 +114,7 @@ func main() {
 	if *data == "" {
 		base, err := os.UserConfigDir()
 		if err != nil {
-			panic(err)
+			fatal("Cannot locate a configuration directory; pass -data-dir", err)
 		}
 		*data = filepath.Join(base, "EarthquakeObservatory")
 	}
@@ -104,7 +122,7 @@ func main() {
 		// A directory this program creates is private; one the user chose
 		// (perhaps their home or the repository) keeps whatever mode it has.
 		if err := os.MkdirAll(*data, 0700); err != nil {
-			panic(err)
+			fatal("Cannot create data directory "+*data, err)
 		}
 		if err := os.Chmod(*data, 0700); err != nil {
 			slog.Warn("Could not restrict data directory", "path", *data, "error", err)
@@ -113,7 +131,7 @@ func main() {
 	dbPath := filepath.Join(*data, "observatory.db")
 	store, err := observatory.Open(dbPath)
 	if err != nil {
-		panic(err)
+		fatal("Cannot open database "+dbPath, err)
 	}
 	defer store.DB.Close()
 	// Investigation notes and cached catalogs must not be readable by other
@@ -125,17 +143,20 @@ func main() {
 	}
 	if *backup != "" {
 		if err := store.Backup(*backup); err != nil {
-			panic(err)
+			store.DB.Close()
+			fatal("Backup failed", err)
 		}
 		if err := os.Chmod(*backup, 0600); err != nil {
-			panic(err)
+			store.DB.Close()
+			fatal("Backup written but its mode could not be restricted", err)
 		}
 		fmt.Println("Backup written:", *backup)
 		return
 	}
 	if *check {
 		if err := store.Check(); err != nil {
-			panic(err)
+			store.DB.Close()
+			fatal("Database check failed", err)
 		}
 		fmt.Println("Database integrity: ok")
 		return
@@ -225,12 +246,15 @@ func main() {
 			reply(w, nil, e)
 			return
 		}
-		var v map[string]any
-		if e = json.Unmarshal(raw, &v); e != nil || v["type"] != "Feature" || v["id"] != id {
+		// Check the envelope only and pass the upstream bytes through; a
+		// detail document can run to hundreds of KiB of nested products that
+		// decoding into a map and re-encoding would rebuild for nothing.
+		var v struct{ Type, ID string }
+		if e = json.Unmarshal(raw, &v); e != nil || v.Type != "Feature" || v.ID != id {
 			reply(w, nil, fmt.Errorf("invalid USGS detail response"))
 			return
 		}
-		reply(w, v, nil)
+		reply(w, json.RawMessage(raw), nil)
 	})
 	mux.HandleFunc("GET /api/metrics", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]uint64{"requests": requests.Load()}, nil)
@@ -254,10 +278,12 @@ func main() {
 	})
 	handler := secure(mux, &requests)
 	if !strings.HasPrefix(*addr, "127.0.0.1:") && !strings.HasPrefix(*addr, "localhost:") && !strings.HasPrefix(*addr, "[::1]:") {
-		panic("only loopback addresses are supported")
+		store.DB.Close()
+		fatal("Cannot start", errors.New("only loopback addresses are supported"))
 	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
+		store.DB.Close()
 		fmt.Fprintln(os.Stderr, "Cannot start:", err, "\nAn existing observatory may be running. Open http://"+*addr+" or choose -addr 127.0.0.1:8788")
 		os.Exit(1)
 	}
@@ -265,7 +291,12 @@ func main() {
 	// timeout stays above that so the deadline inside the handler is the one
 	// that fires. Investigation bodies are capped at 42 MiB by the handler.
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 64 << 10}
+	// Serve returns as soon as Shutdown is called, so main waits on this
+	// channel; otherwise the deferred database close would race requests
+	// that are still draining.
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -290,6 +321,9 @@ func main() {
 		}
 	}
 	if err = server.Serve(listener); err != nil && err != http.ErrServerClosed {
-		panic(err)
+		store.DB.Close()
+		fatal("Server stopped", err)
 	}
+	stop()
+	<-drained
 }

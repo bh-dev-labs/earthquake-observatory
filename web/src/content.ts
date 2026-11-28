@@ -42,8 +42,9 @@ export const sources = [
     group: "Scientific explanations",
     title: "Earthquake depth",
     author: "U.S. Geological Survey",
-    url: "https://www.usgs.gov/faqs/what-depth-do-earthquakes-occur-what-significance-depth",
-    purpose: "Shallow, intermediate and deep earthquakes; subduction context.",
+    url: "https://www.usgs.gov/programs/earthquake-hazards/determining-depth-earthquake",
+    purpose:
+      "Shallow (0-70 km), intermediate (70-300 km) and deep (300-700 km) earthquakes; subduction context.",
   },
   {
     group: "Geographic assets",
@@ -83,7 +84,7 @@ export const sources = [
     url: "https://pkg.go.dev/modernc.org/sqlite",
     purpose: "BSD-3-Clause; portable persistent cache.",
   },
-].map((x) => ({ ...x, verified: "2026-09-06 UTC" }));
+].map((x) => ({ ...x, verified: "2026-11-28 UTC" }));
 export const glossary = [
   [
     "Magnitude",
@@ -158,7 +159,7 @@ export const lessons = [
     question: "Are observations evenly spaced through this historical week?",
     steps: [
       "Focus on Türkiye & Syria and restart replay at the beginning.",
-      "Play, pause and compare the daily counts.",
+      "Play, pause and compare the counts in each time bin.",
       "Select an event, then seek backward to compare the visible observations.",
     ],
     explain:

@@ -17,7 +17,7 @@ message and report the bug.
 | Go | `internal/observatory/*_test.go`, `cmd/observatory/*_test.go` | `go test -race ./...` |
 | Go benchmarks | `internal/observatory/benchmark_test.go` | `go test -bench . -benchmem ./internal/observatory/` |
 | TypeScript unit | `web/src/*.test.ts` (node:test + node:assert) | `npm test` |
-| Browser | `scripts/workspace-check.mjs`, `scripts/browser-check.mjs` (Playwright, Chromium) | `npm run test:browser` |
+| Browser | `scripts/workspace-check.mjs`, `scripts/browser-check.mjs` (Playwright, Chromium) | `npm run test:browser` (workspace-check only; browser-check and extended-check need a server already running on :8787) |
 
 Read `internal/observatory/observatory_test.go` and `web/src/data.test.ts`
 before writing anything. Match their helpers, fixture style, and naming.

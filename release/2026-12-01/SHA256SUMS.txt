@@ -1,0 +1,3 @@
+8c4d2e6ac642931ec8eb3609afbce178884661a20a481696cde24e026fcc0449  EarthquakeObservatory-0.2.1-darwin-amd64.zip
+18c001ed33c16a79198e575bc5d55600b5cb5bfc3d6dc8a6ecfaa1e82169c4f8  EarthquakeObservatory-0.2.1-darwin-arm64.zip
+0f263be0efae52f8a22a6b267c9b93d0370e756b8ead8b67054b2a64ed9058a9  EarthquakeObservatory-0.2.1-windows-amd64.zip
